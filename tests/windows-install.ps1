@@ -1,0 +1,75 @@
+﻿#requires -Version 5.1
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$project = Split-Path -Parent $PSScriptRoot
+$temp = Join-Path ([System.IO.Path]::GetTempPath()) ('obsicraft-win-test-' + [guid]::NewGuid().ToString('N'))
+$source = Join-Path $temp 'source'
+$install = Join-Path $temp "User's space & knowledge\Obsicraft"
+$installer = Join-Path $project 'install.ps1'
+$server = $null
+function Assert-True($Condition, $Message) { if (-not $Condition) { throw $Message } }
+function Git-Checked([string[]]$Arguments) {
+    & git.exe @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "git failed: $Arguments" }
+}
+try {
+    New-Item -ItemType Directory -Path $source -Force | Out-Null
+    foreach ($name in @('src', 'scripts', 'package.json', 'package-lock.json', 'index.html', 'vite.config.js', 'LICENSE')) {
+        Copy-Item -LiteralPath (Join-Path $project $name) -Destination $source -Recurse
+    }
+    Git-Checked @('init', '--initial-branch=main', $source)
+    Git-Checked @('-C', $source, 'add', '.')
+    Git-Checked @('-C', $source, '-c', 'user.name=Installer Test', '-c', 'user.email=test@localhost', 'commit', '-m', 'Fixture')
+    # Parse both scripts with Windows PowerShell 5.1 before execution.
+    foreach ($script in @($installer, (Join-Path $project 'scripts\uninstall-windows.ps1'))) {
+        $tokens = $null; $errors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors)
+        Assert-True ($errors.Count -eq 0) "Parse errors in $script : $errors"
+    }
+    $failed = $false
+    try { & $installer -Repository $source -Ref 'missing-ref' -InstallDir $install -NoShortcuts } catch { $failed = $true }
+    Assert-True $failed 'Missing ref should fail'
+    Assert-True (-not (Test-Path -LiteralPath $install)) 'Failed install left files behind'
+    & $installer -Repository $source -Ref main -InstallDir $install -NoShortcuts
+    Assert-True (Test-Path -LiteralPath (Join-Path $install 'dist\index.html')) 'Build missing'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'node_modules'))) 'Should not ship node_modules'
+    $help = & node.exe (Join-Path $install 'server.mjs') --help
+    Assert-True ($LASTEXITCODE -eq 0) 'Server help failed'
+    Assert-True (($help -join "`n").Contains('4173')) 'Server help missing port'
+    # Check the cmd launcher itself, including paths with spaces and ampersands.
+    $help = & (Join-Path $install 'Obsicraft.cmd') --help
+    Assert-True ($LASTEXITCODE -eq 0) 'CMD launcher failed'
+    Set-Content -LiteralPath (Join-Path $install 'keep.txt') -Value 'keep'
+    $failed = $false
+    try { & $installer -Repository $source -Ref main -InstallDir $install -NoShortcuts } catch { $failed = $true }
+    Assert-True $failed 'Existing installation should not be overwritten'
+    Assert-True ((Get-Content -LiteralPath (Join-Path $install 'keep.txt')) -eq 'keep') 'Existing file changed'
+    # Start the installed production server on a free localhost port.
+    $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+    $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
+    $serverPath = Join-Path $install 'server.mjs'
+    $server = Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList @(('"' + $serverPath + '"'), '--port', "$port") -PassThru -NoNewWindow
+    $ready = $false
+    for ($i = 0; $i -lt 100; $i++) {
+        try {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$port" -TimeoutSec 2
+            if ($response.StatusCode -eq 200) { $ready = $true; break }
+        } catch { Start-Sleep -Milliseconds 100 }
+    }
+    Assert-True $ready 'Installed server did not respond'
+    Assert-True ($response.Content -match 'Obsicraft') 'Wrong page served'
+    Stop-Process -Id $server.Id; $server.WaitForExit(); $server = $null
+    & (Join-Path $install 'Uninstall.ps1') -Yes
+    Assert-True (-not (Test-Path -LiteralPath $install)) 'Uninstall left application files'
+    # A fresh install exercises shortcut creation and cleanup on the CI user profile.
+    & $installer -Repository $source -Ref main -InstallDir $install
+    $manifest = Get-Content -LiteralPath (Join-Path $install 'installation.json') -Raw | ConvertFrom-Json
+    Assert-True ($manifest.Shortcuts.Count -gt 0) 'No shortcuts were created'
+    foreach ($path in $manifest.Shortcuts) { Assert-True (Test-Path -LiteralPath $path) 'Shortcut missing' }
+    & (Join-Path $install 'Uninstall.ps1') -Yes
+    foreach ($path in $manifest.Shortcuts) { Assert-True (-not (Test-Path -LiteralPath $path)) 'Shortcut not removed' }
+    Write-Host 'PASS: native Windows install, rollback, CMD launcher, non-overwrite, HTTP server, shortcuts and uninstall' -ForegroundColor Green
+} finally {
+    if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
+}
