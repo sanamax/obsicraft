@@ -2,6 +2,68 @@
 
 Локальное веб-пространство второго мозга: заметки в Markdown, живая карта знаний, задачи, календарь и быстрый захват мыслей.
 
+## Установка в Windows (без WSL)
+
+Нативный PowerShell-установщик: [`install.ps1`](./install.ps1). Поддерживается Windows 10/11 с Windows PowerShell 5.1 или PowerShell 7. Права администратора для установки Obsicraft не требуются.
+
+**Сначала установите Node.js LTS (с npm) и Git**, если их ещё нет:
+
+```powershell
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id Git.Git -e
+```
+
+Эти команды установки системных зависимостей могут отдельно запросить подтверждение Windows. После этого откройте **новое окно PowerShell**. Поддерживаемые версии Node.js: 20.19+ или 22.12+.
+
+### Установить опубликованную рабочую ветку сейчас
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/sanamax/obsicraft/arena/b5c44da3-obsicraft/install.ps1'))) -Ref 'arena/b5c44da3-obsicraft'
+```
+
+Команда исполняет код из репозитория. Безопаснее сначала скачать скрипт, прочитать и затем запустить:
+
+```powershell
+Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/sanamax/obsicraft/arena/b5c44da3-obsicraft/install.ps1' -OutFile "$env:TEMP\obsicraft-install.ps1"
+notepad "$env:TEMP\obsicraft-install.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\obsicraft-install.ps1" -Ref 'arena/b5c44da3-obsicraft'
+```
+
+`ExecutionPolicy Bypass` применяется только к этому процессу; системная политика не меняется. Корпоративная политика может запретить запуск — в этом случае обратитесь к администратору. Скрипт не подписан Authenticode.
+
+После слияния Windows-установщика в `main` можно использовать:
+
+```powershell
+Invoke-RestMethod 'https://raw.githubusercontent.com/sanamax/obsicraft/main/install.ps1' | Invoke-Expression
+```
+
+### Что делает Windows-установщик
+
+- Клонирует выбранную ветку и выполняет `npm ci` / `npm run build`.
+- Устанавливает production-файлы в `%LOCALAPPDATA%\Programs\Obsicraft`; `node_modules` не копируются.
+- Создаёт ярлыки **Obsicraft** на рабочем столе и в меню «Пуск», а также ярлык удаления в меню «Пуск».
+- Не устанавливает службу, не меняет PATH, не запускает сервер в фоне и не запрашивает секреты.
+- При ошибке удаляет созданные этой попыткой файлы; существующую установку и ярлыки не перезаписывает.
+
+Запустите ярлык **Obsicraft**, оставьте окно сервера открытым и перейдите на **http://localhost:4173**. Остановить сервер можно через `Ctrl+C`. Либо запускайте из PowerShell:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\Obsicraft\Obsicraft.cmd"
+& "$env:LOCALAPPDATA\Programs\Obsicraft\Obsicraft.cmd" --port 4180
+```
+
+Сервер доступен только на этом компьютере. Он не является облачной версией приложения. Смена порта означает отдельное хранилище браузера — заранее экспортируйте важные заметки.
+
+Своя папка / без ярлыков (после скачивания скрипта):
+
+```powershell
+.\install.ps1 -InstallDir "$env:USERPROFILE\Apps\Obsicraft" -NoShortcuts -Ref 'arena/b5c44da3-obsicraft'
+```
+
+Для удаления **сначала закройте сервер**, затем запустите **Uninstall Obsicraft** в меню «Пуск» или `%LOCALAPPDATA%\Programs\Obsicraft\Uninstall.cmd` и подтвердите `YES`. Удаление не затрагивает Obsidian vault и данные браузера. Повторная установка не является автообновлением: сначала сделайте резервную копию, удалите приложение и установите заново.
+
+Тест установки под Windows PowerShell 5.1, запуска `.cmd`, production-сервера, создания ярлыков, защиты от перезаписи и удаления запускается в GitHub Actions: [Windows installer](../../actions/workflows/windows-installer.yml).
+
 ## Установка одной командой
 
 После публикации установщика в `main`:

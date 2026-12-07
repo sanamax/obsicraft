@@ -1,0 +1,21 @@
+name: Windows installer
+on:
+  push:
+    branches: [main, arena/b5c44da3-obsicraft]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Test Windows PowerShell 5.1 installation and uninstallation
+        shell: powershell
+        run: .\tests\windows-install.ps1
