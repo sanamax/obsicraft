@@ -1,6 +1,7 @@
 ﻿#requires -Version 5.1
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $project = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('obsicraft-win-test-' + [guid]::NewGuid().ToString('N'))
 $source = Join-Path $temp 'source'
@@ -48,15 +49,17 @@ try {
     $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
     $serverPath = Join-Path $install 'server.mjs'
-    $server = Start-Process -FilePath (Get-Command node.exe).Source -ArgumentList @(('"' + $serverPath + '"'), '--port', "$port") -PassThru -NoNewWindow
+    $serverLog = Join-Path $temp 'server.stdout.log'
+    $serverError = Join-Path $temp 'server.stderr.log'
+    $server = Start-Process -RedirectStandardOutput $serverLog -RedirectStandardError $serverError -FilePath (Get-Command node.exe).Source -ArgumentList @(('"' + $serverPath + '"'), '--port', "$port") -PassThru -NoNewWindow
     $ready = $false
-    for ($i = 0; $i -lt 100; $i++) {
+    for ($i = 0; $i -lt 30; $i++) {
         try {
-            $response = Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:$port" -TimeoutSec 2
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$port" -TimeoutSec 1
             if ($response.StatusCode -eq 200) { $ready = $true; break }
         } catch { Start-Sleep -Milliseconds 100 }
     }
-    Assert-True $ready 'Installed server did not respond'
+    if (-not $ready) { throw ('Installed server did not respond. stdout: ' + (Get-Content -LiteralPath $serverLog -Raw) + ' stderr: ' + (Get-Content -LiteralPath $serverError -Raw)) }
     Assert-True ($response.Content -match 'Obsicraft') 'Wrong page served'
     Stop-Process -Id $server.Id; $server.WaitForExit(); $server = $null
     & (Join-Path $install 'Uninstall.ps1') -Yes
@@ -69,6 +72,10 @@ try {
     & (Join-Path $install 'Uninstall.ps1') -Yes
     foreach ($path in $manifest.Shortcuts) { Assert-True (-not (Test-Path -LiteralPath $path)) 'Shortcut not removed' }
     Write-Host 'PASS: native Windows install, rollback, CMD launcher, non-overwrite, HTTP server, shortcuts and uninstall' -ForegroundColor Green
+} catch {
+    $detail = ($_.Exception.Message + ' | ' + $_.ScriptStackTrace) -replace '[\r\n]+', ' '
+    Write-Output "::error title=Windows installation test::$detail"
+    throw
 } finally {
     if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
