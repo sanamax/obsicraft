@@ -3444,3 +3444,26 @@ h1 > span {
     font-size: 8px;
   }
 }
+.tone-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.tone-preview i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+}
+@media (max-width: 760px) {
+  .editor-meta {
+    flex-wrap: wrap;
+  }
+  .tone-preview {
+    margin-left: 0;
+  }
+}

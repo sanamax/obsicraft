@@ -55,6 +55,7 @@ import "@fontsource/manrope/500.css";
 import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
 import "./style.css";
+import { assignTone, toneCss, randomTone, graphHubs } from "./graph-model.js";
 
 const initialNotes = [
   {
@@ -301,51 +302,39 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
   }
 
   const basePoints = useMemo(() => {
-    let p = [
-      { x: 389, y: 232, r: 13, c: "purple", label: "Второй мозг", main: true },
-      { x: 273, y: 153, r: 8, c: "purple", label: "Знания", note: "n1" },
-      { x: 510, y: 169, r: 9, c: "blue", label: "Проекты", note: "n2" },
-      { x: 403, y: 361, r: 8, c: "green", label: "Личное", note: "n3" },
-      { x: 228, y: 269, r: 6, c: "purple", label: "Метод PARA", note: "n4" },
-      { x: 531, y: 285, r: 6, c: "blue", label: "Дизайн", note: "n6" },
-      { x: 302, y: 395, r: 5, c: "green", label: "Внимание", note: "n5" },
+    const hubs = graphHubs.map(
+      (hub) =>
+        notes.find((n) => n.id === hub.id) || {
+          ...hub,
+          isNew: true,
+          date: "Сегодня",
+          links: 0,
+        },
+    );
+    const all = [
+      ...hubs,
+      ...notes.filter((n) => !graphHubs.some((h) => h.id === n.id)),
     ];
-    for (let i = 0; i < 65; i++) {
-      let t = i * 2.39996;
-      let rr = 60 + Math.sqrt(i / 65) * 245;
-      let x = 390 + Math.cos(t) * rr * 1.06;
-      let y = 247 + Math.sin(t) * rr * 0.72;
-      p.push({
-        x,
-        y,
-        r: i % 7 === 0 ? 3.8 : 1.7 + (i % 3) * 0.6,
-        c: i % 3 === 0 ? "blue" : i % 3 === 1 ? "purple" : "green",
-      });
-    }
-    p.slice(1, 7).forEach((node, i) => {
-      const preferred = notes.find((n) => n.id === node.note);
-      const fallback =
-        notes.filter((n) => n.color === node.c)[i < 3 ? 0 : 1] ||
-        notes.find((n) => n.color === node.c);
-      node.note = (preferred || fallback)?.id;
-      if (i >= 3)
-        node.label =
-          (preferred || fallback)?.title?.slice(0, 24) ||
-          ["Новая идея", "Открытия", "Внимание"][i - 3];
+    const p = all.map((note, i) => {
+      const main = i === 0;
+      const angle = (i - 1) * 2.39996;
+      const radius =
+        i < 4
+          ? 125
+          : 180 + Math.sqrt((i - 4) / Math.max(1, all.length - 4)) * 65;
+      return {
+        x: main ? 389 : 389 + Math.cos(angle) * radius,
+        y: main ? 232 : 232 + Math.sin(angle) * radius * 0.73,
+        r: main ? 13 : i < 4 ? 9 : 7,
+        main,
+        c: note.color,
+        tag: note.tag,
+        tone: toneCss(note),
+        label: note.title,
+        note: note.id,
+        content: note,
+      };
     });
-    notes
-      .filter((n) => !p.some((q) => q.note === n.id))
-      .forEach((n, i) => {
-        let angle = i * 2.4;
-        p.push({
-          x: 390 + Math.cos(angle) * 230,
-          y: 245 + Math.sin(angle) * 150,
-          r: 4,
-          c: n.color,
-          note: n.id,
-          label: n.title.slice(0, 20),
-        });
-      });
     return p;
   }, [notes]);
   // Rotate the same coordinates for nodes, edges and moving particles, so
@@ -364,37 +353,20 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
     });
   }, [basePoints, rotation]);
   const edges = useMemo(() => {
+    // Navigation hubs are the only structural edges. All other edges are
+    // resolved from actual wiki-links; no proximity/random connections.
     let es = [
       [0, 1],
       [0, 2],
-      [0, 3],
-      [1, 4],
-      [2, 5],
-      [3, 6],
-      [1, 2],
-      [0, 4],
-      [0, 5],
-      [0, 6],
-      [4, 6],
-      [2, 3],
+      [1, 3],
     ];
-    basePoints.slice(7).forEach((p, i) => {
-      let j = i + 7;
-      let near = basePoints
-        .map((q, k) => ({ k, d: Math.hypot(q.x - p.x, q.y - p.y) }))
-        .filter((a) => a.k !== j)
-        .sort((a, b) => a.d - b.d);
-      near.slice(0, j % 3 === 0 ? 3 : 2).forEach((a) => {
-        if (!es.some((e) => e.includes(j) && e.includes(a.k)))
-          es.push([j, a.k]);
-      });
-      if (i % 4 === 0) es.push([j, 1 + (i % 6)]);
-    });
     basePoints.forEach((p, a) => {
-      const note = notes.find((n) => n.id === p.note);
+      const note = p.content;
       if (!note) return;
       for (const title of wikiLinks(note.body)) {
-        const target = notes.find((n) => n.title.toLowerCase() === title);
+        const target = basePoints.find(
+          (n) => n.content.title.toLowerCase() === title,
+        )?.content;
         const b = basePoints.findIndex((q) => q.note === target?.id && q.note);
         if (
           b >= 0 &&
@@ -541,6 +513,7 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
                 className={"edge " + p.c + (connected ? " knowledge-link" : "")}
                 data-source={p.note}
                 data-target={q.note}
+                style={{ color: p.tone }}
               >
                 {connected && (
                   <title>
@@ -573,28 +546,21 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
           {points.map((p, i) => {
             let visible =
               filter === "Все связи" ||
-              (filter === "Знания" && p.c === "purple") ||
-              (filter === "Проекты" && p.c === "blue") ||
-              (filter === "Личное" && p.c === "green");
+              (filter === "Знания" && p.tag === "Знания") ||
+              (filter === "Проекты" && p.tag === "Проекты") ||
+              (filter === "Личное" && p.tag === "Личное");
             return (
               <g
                 key={i}
-                className={"node " + p.c + (p.label ? " labeled" : "")}
+                className={"node " + p.c + " labeled"}
+                data-note-id={p.note}
+                style={{ color: p.tone }}
                 opacity={visible ? 1 : 0.14}
-                onClick={() =>
-                  p.label &&
-                  notes.length &&
-                  onSelect(notes.find((n) => n.id === p.note) || notes[0])
-                }
+                onClick={() => onSelect(p.content)}
                 tabIndex={p.label ? 0 : undefined}
                 role={p.label ? "button" : undefined}
                 aria-label={p.label}
-                onKeyDown={(e) =>
-                  e.key === "Enter" &&
-                  p.label &&
-                  notes.length &&
-                  onSelect(notes.find((n) => n.id === p.note) || notes[0])
-                }
+                onKeyDown={(e) => e.key === "Enter" && onSelect(p.content)}
               >
                 <circle
                   cx={p.x}
@@ -750,6 +716,7 @@ function App() {
       body: "",
       tag: "Знания",
       color: "purple",
+      graphTone: randomTone(),
       date: "Сегодня",
       links: 0,
       isNew: true,
@@ -760,10 +727,19 @@ function App() {
       notify("Добавьте название заметки");
       return;
     }
+    const previous = notes.find((note) => note.id === editNote.id);
+    const sameLinks =
+      previous &&
+      JSON.stringify([...new Set(wikiLinks(previous.body))].sort()) ===
+        JSON.stringify([...new Set(wikiLinks(editNote.body))].sort());
     let n = {
       ...editNote,
       title: editNote.title.trim(),
       links: wikiLinks(editNote.body).length,
+      graphTone:
+        sameLinks && previous.graphTone
+          ? previous.graphTone
+          : assignTone(editNote, notes),
     };
     delete n.isNew;
     setNotes((prev) =>
@@ -825,6 +801,7 @@ function App() {
             body,
             tag: "Знания",
             color: "purple",
+            graphTone: randomTone(),
             date: "Сегодня",
             links: (body.match(/\[\[/g) || []).length,
           });
@@ -855,6 +832,7 @@ function App() {
           body,
           tag: "Знания",
           color: "purple",
+          graphTone: randomTone(),
           date: "Сегодня",
           links: (body.match(/\[\[/g) || []).length,
         };
@@ -914,6 +892,7 @@ function App() {
           body: "# " + content.slice(0, 60) + "\n\n" + content,
           tag: "Знания",
           color: "purple",
+          graphTone: randomTone(),
           date: "Сегодня",
           links: 0,
         },
@@ -1828,11 +1807,6 @@ function App() {
                   setEditNote({
                     ...editNote,
                     tag: e.target.value,
-                    color: {
-                      Знания: "purple",
-                      Проекты: "blue",
-                      Личное: "green",
-                    }[e.target.value],
                   })
                 }
               >
@@ -1841,6 +1815,24 @@ function App() {
                 ))}
               </select>
               <span>Markdown · [[связи]] · ваши данные</span>
+              <span
+                className="tone-preview"
+                style={{
+                  color: toneCss({
+                    graphTone: (() => {
+                      const prior = notes.find((n) => n.id === editNote.id);
+                      return prior?.graphTone &&
+                        JSON.stringify(wikiLinks(prior.body).sort()) ===
+                          JSON.stringify(wikiLinks(editNote.body).sort())
+                        ? prior.graphTone
+                        : assignTone(editNote, notes, () => 0.74);
+                    })(),
+                  }),
+                }}
+              >
+                <i />
+                Цвет на графе
+              </span>
             </div>
             <NoteConnections
               note={editNote}
@@ -2202,8 +2194,9 @@ function App() {
                   </div>
                 </div>
                 <p className="privacy-note">
-                  Фоновая сеть — визуализация пространства. Подписанные узлы
-                  открывают ваши заметки.
+                  Все узлы открывают содержимое. Линии между заметками
+                  показывают wiki-связи; центральные линии соединяют разделы
+                  навигации.
                 </p>
               </div>
             ) : modal === "calendar-connect" ? (

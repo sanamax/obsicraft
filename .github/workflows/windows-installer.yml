@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Test graph colour model
+        run: node tests/graph-model.mjs
       - name: Test Windows PowerShell 5.1 installation and uninstallation
         shell: powershell
         run: .\tests\windows-install.ps1

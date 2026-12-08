@@ -9,7 +9,8 @@
     "test:smoke": "node tests/smoke.mjs",
     "test:graph": "node tests/graph-connections.mjs",
     "start": "node scripts/serve.mjs",
-    "test:install": "node tests/install.mjs"
+    "test:install": "node tests/install.mjs",
+    "test:graph-model": "node tests/graph-model.mjs"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.2",
