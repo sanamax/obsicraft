@@ -18,8 +18,18 @@ winget install --id Git.Git -e
 ### Установить опубликованную рабочую ветку сейчас
 
 ```powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/sanamax/obsicraft/arena/b5c44da3-obsicraft/install.ps1'))) -Ref 'arena/b5c44da3-obsicraft'
+$installer = Join-Path $env:TEMP ('obsicraft-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
+Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/sanamax/obsicraft/arena/b5c44da3-obsicraft/install.ps1' -OutFile $installer -ErrorAction Stop
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -Ref 'arena/b5c44da3-obsicraft'
 ```
+
+Если открыта **командная строка CMD** (`C:\Users\имя>`), используйте команды для CMD:
+
+```cmd
+curl.exe -fL "https://raw.githubusercontent.com/sanamax/obsicraft/arena/b5c44da3-obsicraft/install.ps1" -o "%TEMP%\obsicraft-install.ps1" && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\obsicraft-install.ps1" -Ref "arena/b5c44da3-obsicraft"
+```
+
+Не передавайте содержимое `.ps1` напрямую в `ScriptBlock.Create` или `Invoke-Expression`: Windows PowerShell 5.1 может сохранить BOM из HTTP-ответа как символ строки и сообщить об ошибках `CmdletBinding` / `param`. При запуске файла через `-File` кодировка определяется корректно.
 
 Команда исполняет код из репозитория. Безопаснее сначала скачать скрипт, прочитать и затем запустить:
 
@@ -34,7 +44,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\obsicraft-ins
 После слияния Windows-установщика в `main` можно использовать:
 
 ```powershell
-Invoke-RestMethod 'https://raw.githubusercontent.com/sanamax/obsicraft/main/install.ps1' | Invoke-Expression
+$installer = Join-Path $env:TEMP ('obsicraft-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
+Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/sanamax/obsicraft/main/install.ps1' -OutFile $installer -ErrorAction Stop
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer
 ```
 
 ### Что делает Windows-установщик

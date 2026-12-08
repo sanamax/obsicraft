@@ -27,6 +27,14 @@ try {
         [void][System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors)
         Assert-True ($errors.Count -eq 0) "Parse errors in $script : $errors"
     }
+    # Regression: HTTP response bytes must be saved as a file, not parsed as
+    # a string containing U+FEFF via ScriptBlock.Create (PowerShell 5.1).
+    $downloadedInstaller = Join-Path $temp 'downloaded-install.ps1'
+    [System.IO.File]::WriteAllBytes($downloadedInstaller, [System.IO.File]::ReadAllBytes($installer))
+    $tokens = $null; $errors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($downloadedInstaller, [ref]$tokens, [ref]$errors)
+    Assert-True ($errors.Count -eq 0) 'Downloaded BOM-encoded installer must parse as a file'
+    $installer = $downloadedInstaller
     $failed = $false
     try { & $installer -Repository $source -Ref 'missing-ref' -InstallDir $install -NoShortcuts } catch { $failed = $true }
     Assert-True $failed 'Missing ref should fail'
