@@ -111,18 +111,24 @@ if errorlevel 1 (
     $uninstallLauncher = @'
 @echo off
 setlocal DisableDelayedExpansion
+if defined OBSICRAFT_UNINSTALL goto run
 set "OBSICRAFT_UNINSTALL=%~dp0Uninstall.ps1"
+set "OBSICRAFT_WORKER=%TEMP%\obsicraft-uninstall-%RANDOM%-%RANDOM%.cmd"
+copy /y "%~f0" "%OBSICRAFT_WORKER%" >nul
+if errorlevel 1 exit /b 1
 cd /d "%TEMP%"
-rem Parse the whole block before PowerShell deletes this running CMD file.
-(
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%OBSICRAFT_UNINSTALL%" %*
-  if errorlevel 1 (
-    echo Uninstall failed. Close Obsicraft and any terminals in its folder, then retry.
-    pause
-    exit /b 1
-  )
-  exit /b 0
+rem No CALL: transfer execution to a copy outside the folder being deleted.
+"%OBSICRAFT_WORKER%" %*
+exit /b 1
+:run
+cd /d "%TEMP%"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%OBSICRAFT_UNINSTALL%" %*
+if errorlevel 1 (
+  echo Uninstall failed. Close Obsicraft and any terminals in its folder, then retry.
+  pause
+  exit /b 1
 )
+exit /b 0
 '@
     Set-Content -LiteralPath (Join-Path $InstallDir 'Uninstall.cmd') -Value $uninstallLauncher -Encoding ASCII
 
