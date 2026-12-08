@@ -70,12 +70,21 @@ try {
     if (-not $ready) { throw ('Installed server did not respond. stdout: ' + (Get-Content -LiteralPath $serverLog -Raw) + ' stderr: ' + (Get-Content -LiteralPath $serverError -Raw)) }
     Assert-True ($response.Content -match 'Obsicraft') 'Wrong page served'
     Stop-Process -Id $server.Id; $server.WaitForExit(); $server = $null
-    & (Join-Path $install 'Uninstall.ps1') -Yes
+    # Exercise the actual CMD entry point with its working directory in the app.
+    $uninstallCmd = Join-Path $install 'Uninstall.cmd'
+    $process = Start-Process -FilePath $env:ComSpec -WorkingDirectory $install -ArgumentList @('/d', '/c', ('""' + $uninstallCmd + '" -Yes"')) -Wait -PassThru -NoNewWindow
+    Assert-True ($process.ExitCode -eq 0) 'Uninstall.cmd failed'
     Assert-True (-not (Test-Path -LiteralPath $install)) 'Uninstall left application files'
     # A fresh install exercises shortcut creation and cleanup on the CI user profile.
     & $installer -Repository $source -Ref main -InstallDir $install
     $manifest = Get-Content -LiteralPath (Join-Path $install 'installation.json') -Raw | ConvertFrom-Json
     Assert-True ($manifest.Shortcuts.Count -gt 0) 'No shortcuts were created'
+    $uninstallLink = Join-Path ([Environment]::GetFolderPath('Programs')) 'Uninstall Obsicraft.lnk'
+    Assert-True (Test-Path -LiteralPath $uninstallLink) 'Start Menu uninstall shortcut missing'
+    $shell = New-Object -ComObject WScript.Shell
+    $link = $shell.CreateShortcut($uninstallLink)
+    Assert-True ($link.TargetPath -eq (Join-Path $install 'Uninstall.cmd')) 'Wrong uninstall shortcut target'
+    Assert-True ($link.WorkingDirectory -ne $install) 'Uninstaller must not start inside app folder'
     foreach ($path in $manifest.Shortcuts) { Assert-True (Test-Path -LiteralPath $path) 'Shortcut missing' }
     $shell = New-Object -ComObject WScript.Shell
     foreach ($path in $manifest.Shortcuts) {

@@ -111,7 +111,15 @@ if errorlevel 1 (
     $uninstallLauncher = @'
 @echo off
 setlocal DisableDelayedExpansion
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Uninstall.ps1" %*
+set "OBSICRAFT_UNINSTALL=%~dp0Uninstall.ps1"
+cd /d "%TEMP%"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%OBSICRAFT_UNINSTALL%" %*
+if errorlevel 1 (
+  echo Uninstall failed. Close Obsicraft and any terminals in its folder, then retry.
+  pause
+  exit /b 1
+)
+exit /b 0
 '@
     Set-Content -LiteralPath (Join-Path $InstallDir 'Uninstall.cmd') -Value $uninstallLauncher -Encoding ASCII
 
@@ -119,12 +127,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Uninstall.ps1" %*
         $shell = New-Object -ComObject WScript.Shell
         foreach ($plan in $shortcutPlans) {
             # Record before Save so a partially-created shortcut is also rolled back.
+            [System.IO.Directory]::CreateDirectory((Split-Path -Parent $plan.Path)) | Out-Null
             $createdShortcuts.Add($plan.Path)
             $shortcut = $shell.CreateShortcut($plan.Path)
             $shortcut.WorkingDirectory = $InstallDir
             if ($plan.Uninstall) {
-                $shortcut.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-                $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $InstallDir 'Uninstall.ps1') + '"'
+                $shortcut.TargetPath = Join-Path $InstallDir 'Uninstall.cmd'
+                $shortcut.Arguments = ''
+                $shortcut.WorkingDirectory = [System.IO.Path]::GetTempPath()
                 $shortcut.Description = 'Uninstall Obsicraft (keeps browser data and Obsidian vault)'
             } else {
                 $shortcut.TargetPath = Join-Path $InstallDir 'Obsicraft.cmd'
