@@ -55,7 +55,14 @@ import "@fontsource/manrope/500.css";
 import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
 import "./style.css";
-import { assignTone, toneCss, randomTone, graphHubs } from "./graph-model.js";
+import {
+  assignTone,
+  toneCss,
+  randomTone,
+  graphHubs,
+  hexToTone,
+  toneToHex,
+} from "./graph-model.js";
 
 const initialNotes = [
   {
@@ -182,6 +189,61 @@ function removeWikiLink(body, title) {
       matches(target) ? alias || target : match,
     )
     .trimEnd();
+}
+
+function editorTone(note, notes) {
+  if (note.graphColorMode === "manual") return note.graphTone;
+  const prior = notes.find((n) => n.id === note.id);
+  if (
+    prior?.graphTone &&
+    prior.graphColorMode !== "manual" &&
+    JSON.stringify(wikiLinks(prior.body).sort()) ===
+      JSON.stringify(wikiLinks(note.body).sort())
+  )
+    return prior.graphTone;
+  return assignTone(note, notes, () => 0.74);
+}
+function GraphColorControl({ note, notes, onChange }) {
+  const tone = editorTone(note, notes);
+  return (
+    <div className="graph-color-control">
+      <label className="graph-color-label">
+        <input
+          type="color"
+          aria-label="Цвет на графе"
+          value={toneToHex(tone)}
+          onChange={(event) =>
+            onChange({
+              ...note,
+              graphTone: hexToTone(event.target.value),
+              graphColorMode: "manual",
+            })
+          }
+        />
+        <span>Цвет на графе</span>
+      </label>
+      <span className="graph-color-mode">
+        {note.graphColorMode === "manual" ? "Вручную" : "Авто"}
+      </span>
+      {note.graphColorMode === "manual" && (
+        <button
+          type="button"
+          className="graph-color-reset"
+          title="Подобрать оттенок по связанным заметкам"
+          onClick={() => {
+            const automatic = {
+              ...note,
+              graphColorMode: "auto",
+              graphTone: undefined,
+            };
+            onChange({ ...automatic, graphTone: assignTone(automatic, notes) });
+          }}
+        >
+          Автоцвет
+        </button>
+      )}
+    </div>
+  );
 }
 
 function removedConnectionIds(note, notes) {
@@ -839,9 +901,13 @@ function App() {
       title: editNote.title.trim(),
       links: wikiLinks(editNote.body).length,
       graphTone:
-        sameLinks && previous.graphTone
-          ? previous.graphTone
-          : assignTone(editNote, allNotes),
+        editNote.graphColorMode === "manual"
+          ? editNote.graphTone
+          : sameLinks &&
+              previous.graphTone &&
+              previous.graphColorMode !== "manual"
+            ? previous.graphTone
+            : assignTone(editNote, allNotes),
     };
     delete n.isNew;
     delete n.removedConnections;
@@ -1968,24 +2034,11 @@ function App() {
                 ))}
               </select>
               <span>Markdown · [[связи]] · ваши данные</span>
-              <span
-                className="tone-preview"
-                style={{
-                  color: toneCss({
-                    graphTone: (() => {
-                      const prior = notes.find((n) => n.id === editNote.id);
-                      return prior?.graphTone &&
-                        JSON.stringify(wikiLinks(prior.body).sort()) ===
-                          JSON.stringify(wikiLinks(editNote.body).sort())
-                        ? prior.graphTone
-                        : assignTone(editNote, allNotes, () => 0.74);
-                    })(),
-                  }),
-                }}
-              >
-                <i />
-                Цвет на графе
-              </span>
+              <GraphColorControl
+                note={editNote}
+                notes={allNotes}
+                onChange={setEditNote}
+              />
             </div>
             <NoteConnections
               key={editNote.id}

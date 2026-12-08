@@ -3598,3 +3598,46 @@ h1 > span {
     font-size: 8px;
   }
 }
+.graph-color-control {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.graph-color-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #b69ecb;
+  font-size: 10px;
+  cursor: pointer;
+}
+.graph-color-label input {
+  width: 27px;
+  height: 27px;
+  padding: 2px;
+  border: 1px solid #5c4270;
+  background: #251b30;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.graph-color-mode {
+  color: #80708e;
+  font-size: 8px;
+}
+.graph-color-reset {
+  color: #c4a2e2;
+  font-size: 9px;
+  border: 1px solid #493453;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.graph-color-reset:hover {
+  background: #372444;
+}
+@media (max-width: 760px) {
+  .graph-color-control {
+    margin-left: 0;
+  }
+}

@@ -100,3 +100,38 @@ export const graphHubs = [
     color: "purple",
   },
 ];
+
+// Native colour inputs use hex; graph nodes retain portable HSL metadata.
+export function hexToTone(hex) {
+  const [r, g, b] = hex
+    .match(/[a-f\d]{2}/gi)
+    .map((value) => parseInt(value, 16) / 255);
+  const max = Math.max(r, g, b),
+    min = Math.min(r, g, b),
+    delta = max - min;
+  const lightness = (max + min) / 2;
+  let hue = 0;
+  if (delta) {
+    if (max === r) hue = ((g - b) / delta) % 6;
+    else if (max === g) hue = (b - r) / delta + 2;
+    else hue = (r - g) / delta + 4;
+    hue = (hue * 60 + 360) % 360;
+  }
+  return {
+    hue,
+    saturation: delta ? (delta / (1 - Math.abs(2 * lightness - 1))) * 100 : 0,
+    lightness: lightness * 100,
+  };
+}
+export function toneToHex(tone) {
+  const s = tone.saturation / 100,
+    l = tone.lightness / 100;
+  const a = s * Math.min(l, 1 - l);
+  const channel = (n) => {
+    const k = (n + tone.hue / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}

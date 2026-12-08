@@ -12,7 +12,8 @@
     "test:install": "node tests/install.mjs",
     "test:graph-model": "node tests/graph-model.mjs",
     "test:note-workflow": "node tests/note-workflow.mjs",
-    "test:child-button": "node tests/child-button.mjs"
+    "test:child-button": "node tests/child-button.mjs",
+    "test:manual-color": "node tests/manual-color.mjs"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.2",
