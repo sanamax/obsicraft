@@ -55,7 +55,14 @@ import "@fontsource/manrope/500.css";
 import "@fontsource/manrope/600.css";
 import "@fontsource/manrope/700.css";
 import "./style.css";
-import { assignTone, toneCss, randomTone, graphHubs } from "./graph-model.js";
+import {
+  assignTone,
+  toneCss,
+  randomTone,
+  graphHubs,
+  hexToTone,
+  toneToHex,
+} from "./graph-model.js";
 
 const initialNotes = [
   {
@@ -166,77 +173,216 @@ function wikiLinks(body) {
   );
 }
 
-function NoteConnections({ note, notes, onChange }) {
-  const linkedTitles = new Set(wikiLinks(note.body));
-  const candidates = notes.filter((other) => other.id !== note.id);
-  const selected = candidates.filter((other) =>
-    linkedTitles.has(other.title.toLowerCase()),
-  );
-  const available = candidates.filter(
-    (other) => !linkedTitles.has(other.title.toLowerCase()),
-  );
+function removeWikiLink(body, title) {
+  const matches = (value) =>
+    value.split("#")[0].trim().toLowerCase() === title.trim().toLowerCase();
+  return body
+    .split("\n")
+    .filter((line) => {
+      const match = line.match(
+        /^\s*(?:[-*]\s+)?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]\s*$/,
+      );
+      return !match || !matches(match[1]);
+    })
+    .join("\n")
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (match, target, alias) =>
+      matches(target) ? alias || target : match,
+    )
+    .trimEnd();
+}
 
-  function connect(target) {
-    const body =
-      note.body.trimEnd() +
-      (note.body.trim() ? "\n\n" : "") +
-      `[[${target.title}]]`;
-    onChange({ ...note, body, links: wikiLinks(body).length });
-  }
-
-  function disconnect(target) {
-    const isTarget = (value) =>
-      value.split("#")[0].trim().toLowerCase() === target.title.toLowerCase();
-    // Remove standalone links; preserve surrounding prose for inline links.
-    const body = note.body
-      .split("\n")
-      .filter((line) => {
-        const match = line.match(
-          /^\s*(?:[-*]\s+)?\[\[([^\]|]+)(?:\|[^\]]*)?\]\]\s*$/,
-        );
-        return !match || !isTarget(match[1]);
-      })
-      .join("\n")
-      .replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (match, title, alias) =>
-        isTarget(title) ? alias || title : match,
-      )
-      .trimEnd();
-    onChange({ ...note, body, links: wikiLinks(body).length });
-  }
-
+function editorTone(note, notes) {
+  if (note.graphColorMode === "manual") return note.graphTone;
+  const prior = notes.find((n) => n.id === note.id);
+  if (
+    prior?.graphTone &&
+    prior.graphColorMode !== "manual" &&
+    JSON.stringify(wikiLinks(prior.body).sort()) ===
+      JSON.stringify(wikiLinks(note.body).sort())
+  )
+    return prior.graphTone;
+  return assignTone(note, notes, () => 0.74);
+}
+function GraphColorControl({ note, notes, onChange }) {
+  const tone = editorTone(note, notes);
   return (
-    <div className="note-connections">
+    <div className="graph-color-control">
+      <label className="graph-color-label">
+        <input
+          type="color"
+          aria-label="Цвет на графе"
+          value={toneToHex(tone)}
+          onChange={(event) =>
+            onChange({
+              ...note,
+              graphTone: hexToTone(event.target.value),
+              graphColorMode: "manual",
+            })
+          }
+        />
+        <span>Цвет на графе</span>
+      </label>
+      <span className="graph-color-mode">
+        {note.graphColorMode === "manual" ? "Вручную" : "Авто"}
+      </span>
+      {note.graphColorMode === "manual" && (
+        <button
+          type="button"
+          className="graph-color-reset"
+          title="Подобрать оттенок по связанным заметкам"
+          onClick={() => {
+            const automatic = {
+              ...note,
+              graphColorMode: "auto",
+              graphTone: undefined,
+            };
+            onChange({ ...automatic, graphTone: assignTone(automatic, notes) });
+          }}
+        >
+          Автоцвет
+        </button>
+      )}
+    </div>
+  );
+}
+
+function removedConnectionIds(note, notes) {
+  const before = notes.find((n) => n.id === note.id);
+  const oldLinks = new Set(wikiLinks(before?.body || ""));
+  const current = new Set(wikiLinks(note.body));
+  return new Set([
+    ...(note.removedConnections || []),
+    ...notes
+      .filter(
+        (n) =>
+          n.id !== note.id &&
+          oldLinks.has(n.title.toLowerCase()) &&
+          !current.has(n.title.toLowerCase()),
+      )
+      .map((n) => n.id),
+  ]);
+}
+
+function NoteConnections({ note, notes, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const box = useRef(null);
+  useEffect(() => {
+    const close = (event) => {
+      if (!box.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+  const removed = removedConnectionIds(note, notes);
+  const outgoing = new Set(wikiLinks(note.body));
+  const candidates = notes.filter((other) => other.id !== note.id);
+  const selected = candidates.filter(
+    (other) =>
+      !removed.has(other.id) &&
+      (outgoing.has(other.title.toLowerCase()) ||
+        wikiLinks(other.body).includes(note.title.trim().toLowerCase())),
+  );
+  const selectedIds = new Set(selected.map((other) => other.id));
+  const filtered = candidates.filter((other) =>
+    other.title
+      .toLocaleLowerCase("ru")
+      .includes(search.trim().toLocaleLowerCase("ru")),
+  );
+  function connect(target) {
+    const body = outgoing.has(target.title.toLowerCase())
+      ? note.body
+      : note.body.trimEnd() +
+        (note.body.trim() ? "\n\n" : "") +
+        `[[${target.title}]]`;
+    onChange({
+      ...note,
+      body,
+      links: wikiLinks(body).length,
+      removedConnections: [...removed].filter((id) => id !== target.id),
+    });
+  }
+  function disconnect(target) {
+    const body = removeWikiLink(note.body, target.title);
+    onChange({
+      ...note,
+      body,
+      links: wikiLinks(body).length,
+      removedConnections: [...new Set([...removed, target.id])],
+    });
+  }
+  return (
+    <div className="note-connections" ref={box}>
       <div className="connections-heading">
-        <label htmlFor="note-connection">
+        <label>
           <Link2 size={14} />
           Связи с заметками <span>{selected.length}</span>
         </label>
-        <select
-          id="note-connection"
-          aria-label="Добавить связь с заметкой"
-          value=""
-          disabled={!available.length}
-          onChange={(event) => {
-            const target = candidates.find(
-              (other) => other.id === event.target.value,
-            );
-            if (target) connect(target);
-          }}
+        <button
+          type="button"
+          className="secondary-btn"
+          aria-expanded={open}
+          aria-controls="connection-list"
+          onClick={() => setOpen(!open)}
         >
-          <option value="" disabled>
-            {!candidates.length
-              ? "Сначала создайте ещё одну заметку"
-              : !available.length
-                ? "Все заметки уже связаны"
-                : "+ Добавить связь…"}
-          </option>
-          {available.map((other) => (
-            <option key={other.id} value={other.id}>
-              {other.title}
-            </option>
-          ))}
-        </select>
+          <Plus size={13} />
+          Добавить связь
+          <ChevronDown size={12} />
+        </button>
       </div>
+      {open && (
+        <div className="connection-picker">
+          <label className="connection-search">
+            <Search size={14} />
+            <input
+              autoFocus
+              aria-label="Поиск заметки для связи"
+              placeholder="Начните вводить название…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.stopPropagation();
+                  setOpen(false);
+                }
+              }}
+            />
+          </label>
+          <div className="connection-list-label">
+            Все заметки · {filtered.length} из {candidates.length}
+          </div>
+          <div id="connection-list" className="connection-options">
+            {filtered.map((other) => (
+              <button
+                type="button"
+                key={other.id}
+                aria-pressed={selectedIds.has(other.id)}
+                onClick={() =>
+                  selectedIds.has(other.id) ? disconnect(other) : connect(other)
+                }
+              >
+                <span
+                  className="connection-color"
+                  style={{ background: toneCss(other) }}
+                />
+                <span>{other.title}</span>
+                {selectedIds.has(other.id) ? (
+                  <Check size={14} />
+                ) : (
+                  <Plus size={14} />
+                )}
+              </button>
+            ))}
+            {!filtered.length && (
+              <p>
+                {candidates.length
+                  ? "Нет подходящих заметок"
+                  : "Создайте ещё одну заметку"}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
       {selected.length ? (
         <div className="connection-chips">
           {selected.map((other) => (
@@ -254,7 +400,10 @@ function NoteConnections({ note, notes, onChange }) {
           ))}
         </div>
       ) : (
-        <p>Выберите заметку — связь появится в Markdown и на графе.</p>
+        <p>Нет связей. Заметка отображается отдельным узлом.</p>
+      )}
+      {!!removed.size && (
+        <p>После сохранения ссылки будут удалены в обеих заметках.</p>
       )}
     </div>
   );
@@ -353,13 +502,8 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
     });
   }, [basePoints, rotation]);
   const edges = useMemo(() => {
-    // Navigation hubs are the only structural edges. All other edges are
-    // resolved from actual wiki-links; no proximity/random connections.
-    let es = [
-      [0, 1],
-      [0, 2],
-      [1, 3],
-    ];
+    // Every edge is resolved from real wiki-links, including starter nodes.
+    let es = [];
     basePoints.forEach((p, a) => {
       const note = p.content;
       if (!note) return;
@@ -675,6 +819,26 @@ function App() {
     [eventDate, setEventDate] = useState(""),
     [eventName, setEventName] = useState(""),
     [eventTime, setEventTime] = useState("10:00");
+  const allNotes = useMemo(
+    () => [
+      ...notes,
+      ...graphHubs.filter((hub) => !notes.some((note) => note.id === hub.id)),
+    ],
+    [notes],
+  );
+  const graphNotes = useMemo(() => {
+    if (!editNote) return notes;
+    const updated = allNotes.map((note) =>
+      note.id === editNote.id
+        ? editNote
+        : removedConnectionIds(editNote, allNotes).has(note.id)
+          ? { ...note, body: removeWikiLink(note.body, editNote.title) }
+          : note,
+    );
+    return editNote.isNew && !updated.some((note) => note.id === editNote.id)
+      ? [...updated, editNote]
+      : updated;
+  }, [notes, allNotes, editNote]);
   const fileInput = useRef(),
     recognition = useRef(),
     chatEnd = useRef();
@@ -722,7 +886,7 @@ function App() {
       isNew: true,
     });
   }
-  async function saveNote() {
+  async function saveNote({ keepOpen = false } = {}) {
     if (!editNote.title.trim()) {
       notify("Добавьте название заметки");
       return;
@@ -737,37 +901,80 @@ function App() {
       title: editNote.title.trim(),
       links: wikiLinks(editNote.body).length,
       graphTone:
-        sameLinks && previous.graphTone
-          ? previous.graphTone
-          : assignTone(editNote, notes),
+        editNote.graphColorMode === "manual"
+          ? editNote.graphTone
+          : sameLinks &&
+              previous.graphTone &&
+              previous.graphColorMode !== "manual"
+            ? previous.graphTone
+            : assignTone(editNote, allNotes),
     };
     delete n.isNew;
-    setNotes((prev) =>
-      editNote.isNew ? [n, ...prev] : prev.map((x) => (x.id === n.id ? n : x)),
-    );
+    delete n.removedConnections;
+    const removed = removedConnectionIds(editNote, allNotes);
+    const changedPeers = notes
+      .filter((peer) => removed.has(peer.id))
+      .map((peer) => {
+        const body = removeWikiLink(peer.body, previous?.title || n.title);
+        return { ...peer, body, links: wikiLinks(body).length };
+      });
+    setNotes((prev) => {
+      const peers = prev
+        .filter((peer) => peer.id !== n.id)
+        .map(
+          (peer) =>
+            changedPeers.find((changed) => changed.id === peer.id) || peer,
+        );
+      return [n, ...peers];
+    });
     if (vault) {
       try {
-        let h = await vault.getFileHandle(
-          n.title.replace(/[<>:"/\\|?*]/g, "-") + ".md",
-          { create: true },
-        );
-        let w = await h.createWritable();
-        await w.write(
-          n.body.startsWith("# ") ? n.body : `# ${n.title}\n\n${n.body}`,
-        );
-        await w.close();
+        for (const saved of [n, ...changedPeers]) {
+          let h = await vault.getFileHandle(
+            saved.title.replace(/[<>:"/\\|?*]/g, "-") + ".md",
+            { create: true },
+          );
+          let w = await h.createWritable();
+          await w.write(
+            saved.body.startsWith("# ")
+              ? saved.body
+              : `# ${saved.title}\n\n${saved.body}`,
+          );
+          await w.close();
+        }
       } catch {
         notify("Заметка сохранена локально. Нет доступа к папке.");
-        setEditNote(null);
-        return;
+        if (!keepOpen) setEditNote(null);
+        return n;
       }
     }
-    setEditNote(null);
+    if (!keepOpen) setEditNote(null);
     notify(
       vault
         ? "Сохранено в Obsidian vault"
         : "Заметка сохранена в этом браузере",
     );
+    return n;
+  }
+  async function createChildNote() {
+    const parent = await saveNote({ keepOpen: true });
+    if (!parent) return;
+    const child = {
+      id: crypto.randomUUID(),
+      title: "",
+      body: `[[${parent.title}]]`,
+      tag: parent.tag,
+      color: parent.color,
+      date: "Сегодня",
+      links: 1,
+      isNew: true,
+    };
+    child.graphTone = assignTone(child, [
+      ...allNotes.filter((n) => n.id !== parent.id),
+      parent,
+    ]);
+    setEditNote(child);
+    notify(`Новая заметка связана с «${parent.title}». Родитель сохранён.`);
   }
   function downloadNote(n) {
     let blob = new Blob(
@@ -1257,7 +1464,7 @@ function App() {
                     </button>
                   </div>
                   <Graph
-                    notes={notes}
+                    notes={graphNotes}
                     onSelect={(n) => setEditNote({ ...n })}
                     expanded={page === "graph"}
                   />
@@ -1776,7 +1983,7 @@ function App() {
             className="modal note-editor"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-heading">
+            <div className="modal-heading note-editor-heading">
               <div>
                 <FileText size={17} />
                 <span>
@@ -1790,6 +1997,18 @@ function App() {
               >
                 <X size={19} />
               </button>
+              <div className="child-note-action">
+                <button
+                  type="button"
+                  className="primary-btn child-note-button"
+                  onClick={createChildNote}
+                  title="Сохранить текущую заметку и создать подчинённую с готовой ссылкой на неё"
+                >
+                  <Plus size={16} />
+                  Создать связанную заметку
+                </button>
+                <span>Новая заметка будет подчинённой текущей</span>
+              </div>
             </div>
             <input
               className="note-title-input"
@@ -1815,28 +2034,16 @@ function App() {
                 ))}
               </select>
               <span>Markdown · [[связи]] · ваши данные</span>
-              <span
-                className="tone-preview"
-                style={{
-                  color: toneCss({
-                    graphTone: (() => {
-                      const prior = notes.find((n) => n.id === editNote.id);
-                      return prior?.graphTone &&
-                        JSON.stringify(wikiLinks(prior.body).sort()) ===
-                          JSON.stringify(wikiLinks(editNote.body).sort())
-                        ? prior.graphTone
-                        : assignTone(editNote, notes, () => 0.74);
-                    })(),
-                  }),
-                }}
-              >
-                <i />
-                Цвет на графе
-              </span>
+              <GraphColorControl
+                note={editNote}
+                notes={allNotes}
+                onChange={setEditNote}
+              />
             </div>
             <NoteConnections
+              key={editNote.id}
               note={editNote}
-              notes={notes}
+              notes={allNotes}
               onChange={setEditNote}
             />
             <textarea
