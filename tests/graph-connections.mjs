@@ -14,6 +14,20 @@ try {
   await page.goto("http://localhost:5173");
   const graph = page.locator(".knowledge-graph");
   await expect(graph).toBeVisible();
+  // No decorative or duplicate note nodes: every point opens its own content.
+  const storedAtStart = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("obsicraft-notes-v1")),
+  );
+  await expect(graph.locator(".node")).toHaveCount(storedAtStart.length + 4);
+  await expect(graph.locator('.node:not([role="button"])')).toHaveCount(0);
+  for (const title of ["Второй мозг", "Знания", "Открытия", "Метод RPA"]) {
+    await graph.getByRole("button", { name: title, exact: true }).click();
+    await expect(page.locator(".note-title-input")).toHaveValue(title);
+    assert.ok(
+      (await page.locator(".markdown-editor").inputValue()).length > 50,
+    );
+    await page.locator(".note-editor").getByTitle("Закрыть").click();
+  }
   const box = await graph.boundingBox();
   // Real wheel input zooms only the graph and does not scroll the page.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -120,6 +134,16 @@ try {
   );
   const saved = stored.find((note) => note.title === "Связанная идея");
   assert.equal(saved.links, 2);
+  assert.ok(saved.graphTone, "A linked note must persist its graph tone");
+  const selectedParent = stored.find((note) => note.id === "n3");
+  const parentHue = selectedParent.graphTone?.hue ?? 157;
+  assert.equal(
+    saved.graphTone.hue,
+    parentHue,
+    "Tie between two groups is deterministic by parent ID",
+  );
+  const savedNode = graph.locator(`[data-note-id="${saved.id}"]`);
+  await expect(savedNode).toHaveAttribute("style", /color:/);
   assert.ok(saved.body.includes("[[Метод PARA]]"));
   await expect(
     graph
