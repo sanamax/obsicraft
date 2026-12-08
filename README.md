@@ -78,6 +78,18 @@ powershell.exe -NoProfile -Command "$app = Join-Path $env:LOCALAPPDATA 'Programs
 
 Для удаления **сначала закройте сервер**, затем запустите **Uninstall Obsicraft** в меню «Пуск» или `%LOCALAPPDATA%\Programs\Obsicraft\Uninstall.cmd` и подтвердите `YES`. Удаление не затрагивает Obsidian vault и данные браузера. Повторная установка не является автообновлением: сначала сделайте резервную копию, удалите приложение и установите заново.
 
+### Если Uninstall.cmd не удаляет приложение или нет ярлыка удаления
+
+Закройте сервер Obsicraft. Для старой установки выполните **в CMD** восстановление деинсталлятора и ярлыка меню «Пуск» (заметки и vault не меняются):
+
+```cmd
+curl.exe -fL "https://raw.githubusercontent.com/sanamax/obsicraft/arena/b5c44da3-obsicraft/scripts/repair-windows.ps1" -o "%TEMP%\obsicraft-repair.ps1" && powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%TEMP%\obsicraft-repair.ps1"
+```
+
+После восстановления запустите **Uninstall Obsicraft** в меню «Пуск» или `%LOCALAPPDATA%\Programs\Obsicraft\Uninstall.cmd`. Подтвердите удаление, введя `YES` латинскими буквами. Если файлы заняты, закройте сервер, терминалы и окна Проводника в папке приложения. При ошибке окно CMD теперь остаётся открытым с сообщением, а не исчезает сразу.
+
+Обновлённый CMD-деинсталлятор перед удалением переходит во временную папку. Ярлык удаления также запускается вне каталога приложения, чтобы рабочая папка не мешала удалению. Восстановление предназначено для установки с `installation.json`; при отсутствии этого файла скрипт останавливается, не удаляя данные.
+
 Тест установки под Windows PowerShell 5.1, запуска `.cmd`, production-сервера, создания ярлыков, защиты от перезаписи и удаления запускается в GitHub Actions: [Windows installer](https://github.com/sanamax/obsicraft/actions/workflows/windows-installer.yml).
 
 ## Установка одной командой
@@ -208,3 +220,14 @@ Smoke-тест проверяет создание и сохранность з�
 ## Технологии
 
 React 19 · Vite 6 · Lucide · SVG/SMIL · CSS · Web Speech API · File System Access API.
+
+## Деплой на GitHub Pages
+
+Workflow `.github/workflows/deploy-pages.yml` собирает и публикует приложение при push в `main`.
+Владелец репозитория должен один раз включить **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+После успешного workflow адрес сайта: `https://sanamax.github.io/obsicraft/`.
+Пока Pages не включён и workflow не завершился успешно, этот адрес не является подтверждением работающего деплоя.
+
+Для локальной проверки сборки Pages: `GITHUB_PAGES=true npm run build` (Bash).
+Обычная установка продолжает собираться с корнем `/`; только Pages использует `/obsicraft/`.
+На новом домене будет отдельное хранилище браузера — импортируйте Markdown вручную.
