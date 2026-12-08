@@ -25,7 +25,7 @@ foreach ($path in $manifest.Shortcuts) {
     )
     if ($path -in $allowed -and (Test-Path -LiteralPath $path)) {
         $shortcut = $shell.CreateShortcut($path)
-        if ($shortcut.Arguments.Contains($root)) { Remove-Item -LiteralPath $path -Force }
+        if ($shortcut.TargetPath -eq (Join-Path $root 'Obsicraft.cmd') -or $shortcut.Arguments.Contains($root)) { Remove-Item -LiteralPath $path -Force }
     }
 }
 Remove-Item -LiteralPath $root -Recurse -Force

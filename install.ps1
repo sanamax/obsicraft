@@ -127,8 +127,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Uninstall.ps1" %*
                 $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + (Join-Path $InstallDir 'Uninstall.ps1') + '"'
                 $shortcut.Description = 'Uninstall Obsicraft (keeps browser data and Obsidian vault)'
             } else {
-                $shortcut.TargetPath = $node.Source
-                $shortcut.Arguments = '"' + (Join-Path $InstallDir 'server.mjs') + '"'
+                $shortcut.TargetPath = Join-Path $InstallDir 'Obsicraft.cmd'
+                $shortcut.Arguments = ''
+                $shortcut.WindowStyle = 1
                 $shortcut.Description = 'Obsicraft - open http://localhost:4173 after launch'
             }
             $shortcut.Save()

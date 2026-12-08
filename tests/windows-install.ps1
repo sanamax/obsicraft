@@ -77,6 +77,15 @@ try {
     $manifest = Get-Content -LiteralPath (Join-Path $install 'installation.json') -Raw | ConvertFrom-Json
     Assert-True ($manifest.Shortcuts.Count -gt 0) 'No shortcuts were created'
     foreach ($path in $manifest.Shortcuts) { Assert-True (Test-Path -LiteralPath $path) 'Shortcut missing' }
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($path in $manifest.Shortcuts) {
+        if ([System.IO.Path]::GetFileName($path) -eq 'Obsicraft.lnk') {
+            $link = $shell.CreateShortcut($path)
+            Assert-True ($link.TargetPath -eq (Join-Path $install 'Obsicraft.cmd')) 'Launch shortcut must target Obsicraft.cmd'
+            Assert-True ($link.WorkingDirectory -eq $install) 'Shortcut working directory must be the application folder'
+            Assert-True ([string]::IsNullOrEmpty($link.Arguments)) 'CMD launcher requires no shortcut arguments'
+        }
+    }
     & (Join-Path $install 'Uninstall.ps1') -Yes
     foreach ($path in $manifest.Shortcuts) { Assert-True (-not (Test-Path -LiteralPath $path)) 'Shortcut not removed' }
     Write-Host 'PASS: native Windows install, rollback, CMD launcher, non-overwrite, HTTP server, shortcuts and uninstall' -ForegroundColor Green
