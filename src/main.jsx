@@ -1917,7 +1917,7 @@ function App() {
             className="modal note-editor"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-heading">
+            <div className="modal-heading note-editor-heading">
               <div>
                 <FileText size={17} />
                 <span>
@@ -1931,6 +1931,18 @@ function App() {
               >
                 <X size={19} />
               </button>
+              <div className="child-note-action">
+                <button
+                  type="button"
+                  className="primary-btn child-note-button"
+                  onClick={createChildNote}
+                  title="Сохранить текущую заметку и создать подчинённую с готовой ссылкой на неё"
+                >
+                  <Plus size={16} />
+                  Создать связанную заметку
+                </button>
+                <span>Новая заметка будет подчинённой текущей</span>
+              </div>
             </div>
             <input
               className="note-title-input"
@@ -1940,17 +1952,6 @@ function App() {
                 setEditNote({ ...editNote, title: e.target.value })
               }
             />
-            <div className="child-note-action">
-              <button
-                type="button"
-                className="secondary-btn"
-                onClick={createChildNote}
-              >
-                <Plus size={14} />
-                Создать связанную заметку
-              </button>
-              <span>Текущая заметка сохранится и станет родительской</span>
-            </div>
             <div className="editor-meta">
               <select
                 aria-label="Коллекция"

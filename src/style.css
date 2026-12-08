@@ -3561,3 +3561,40 @@ h1 > span {
     flex-shrink: 0;
   }
 }
+/* Shared by every note entry point: graph, collections, search and new drafts. */
+.note-editor .note-editor-heading {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 10px;
+  background: #191522;
+}
+.note-editor-heading .child-note-action {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 0;
+}
+.note-editor-heading .child-note-button {
+  font-size: 11px;
+  padding: 11px 14px;
+  white-space: normal;
+  min-height: 38px;
+}
+.note-editor-heading .child-note-action > span {
+  color: #a58eb7;
+  font-size: 9px;
+}
+@media (max-width: 760px) {
+  .note-editor-heading .child-note-button {
+    width: 100%;
+  }
+  .note-editor-heading .child-note-action > span {
+    font-size: 8px;
+  }
+}
