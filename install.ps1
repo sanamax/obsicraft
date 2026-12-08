@@ -113,13 +113,16 @@ if errorlevel 1 (
 setlocal DisableDelayedExpansion
 set "OBSICRAFT_UNINSTALL=%~dp0Uninstall.ps1"
 cd /d "%TEMP%"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%OBSICRAFT_UNINSTALL%" %*
-if errorlevel 1 (
-  echo Uninstall failed. Close Obsicraft and any terminals in its folder, then retry.
-  pause
-  exit /b 1
+rem Parse the whole block before PowerShell deletes this running CMD file.
+(
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%OBSICRAFT_UNINSTALL%" %*
+  if errorlevel 1 (
+    echo Uninstall failed. Close Obsicraft and any terminals in its folder, then retry.
+    pause
+    exit /b 1
+  )
+  exit /b 0
 )
-exit /b 0
 '@
     Set-Content -LiteralPath (Join-Path $InstallDir 'Uninstall.cmd') -Value $uninstallLauncher -Encoding ASCII
 

@@ -72,8 +72,10 @@ try {
     Stop-Process -Id $server.Id; $server.WaitForExit(); $server = $null
     # Exercise the actual CMD entry point with its working directory in the app.
     $uninstallCmd = Join-Path $install 'Uninstall.cmd'
-    $process = Start-Process -FilePath $env:ComSpec -WorkingDirectory $install -ArgumentList @('/d', '/c', ('""' + $uninstallCmd + '" -Yes"')) -Wait -PassThru -NoNewWindow
-    Assert-True ($process.ExitCode -eq 0) 'Uninstall.cmd failed'
+    $uninstallLog = Join-Path $temp 'uninstall.log'
+    $uninstallError = Join-Path $temp 'uninstall-error.log'
+    $process = Start-Process -RedirectStandardOutput $uninstallLog -RedirectStandardError $uninstallError -FilePath $env:ComSpec -WorkingDirectory $install -ArgumentList @('/d', '/c', ('""' + $uninstallCmd + '" -Yes"')) -Wait -PassThru -NoNewWindow
+    if ($process.ExitCode -ne 0) { throw ('Uninstall.cmd failed: ' + (Get-Content -LiteralPath $uninstallLog -Raw) + ' | ' + (Get-Content -LiteralPath $uninstallError -Raw)) }
     Assert-True (-not (Test-Path -LiteralPath $install)) 'Uninstall left application files'
     # A fresh install exercises shortcut creation and cleanup on the CI user profile.
     & $installer -Repository $source -Ref main -InstallDir $install

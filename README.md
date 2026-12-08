@@ -220,3 +220,14 @@ Smoke-тест проверяет создание и сохранность з�
 ## Технологии
 
 React 19 · Vite 6 · Lucide · SVG/SMIL · CSS · Web Speech API · File System Access API.
+
+## Деплой на GitHub Pages
+
+Workflow `.github/workflows/deploy-pages.yml` собирает и публикует приложение при push в `main`.
+Владелец репозитория должен один раз включить **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+После успешного workflow адрес сайта: `https://sanamax.github.io/obsicraft/`.
+Пока Pages не включён и workflow не завершился успешно, этот адрес не является подтверждением работающего деплоя.
+
+Для локальной проверки сборки Pages: `GITHUB_PAGES=true npm run build` (Bash).
+Обычная установка продолжает собираться с корнем `/`; только Pages использует `/obsicraft/`.
+На новом домене будет отдельное хранилище браузера — импортируйте Markdown вручную.
