@@ -10,7 +10,8 @@
     "test:graph": "node tests/graph-connections.mjs",
     "start": "node scripts/serve.mjs",
     "test:install": "node tests/install.mjs",
-    "test:graph-model": "node tests/graph-model.mjs"
+    "test:graph-model": "node tests/graph-model.mjs",
+    "test:note-workflow": "node tests/note-workflow.mjs"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.2",

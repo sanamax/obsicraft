@@ -114,20 +114,23 @@ try {
     name: "Текст заметки в Markdown",
   });
   await editor.fill("# Связанная идея\n\nМой текст.");
-  const picker = page.getByRole("combobox", {
-    name: "Добавить связь с заметкой",
-  });
-  await picker.selectOption("n4");
+  const picker = page.locator(".connection-options");
+  await page
+    .getByRole("button", { name: "Добавить связь", exact: true })
+    .click();
+  await picker.getByRole("button", { name: "Метод PARA", exact: true }).click();
   await expect(editor).toHaveValue(
     "# Связанная идея\n\nМой текст.\n\n[[Метод PARA]]",
   );
   await expect(page.locator(".connection-chips")).toContainText("Метод PARA");
-  await picker.selectOption("n3");
+  await picker
+    .getByRole("button", { name: "Искусство замечать", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "Убрать связь: Метод PARA", exact: true })
     .click();
   await expect(editor).not.toHaveValue(/\[\[Метод PARA\]\]/);
-  await picker.selectOption("n4");
+  await picker.getByRole("button", { name: "Метод PARA", exact: true }).click();
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("obsicraft-notes-v1")),
@@ -166,7 +169,12 @@ try {
     .getByRole("button", { name: "Убрать связь: Метод PARA", exact: true })
     .click();
   await expect(editor).toHaveValue("Связано с PARA и [[Искусство замечать]].");
-  await expect(picker.locator('option[value="n4"]')).toBeAttached();
+  await page
+    .getByRole("button", { name: "Добавить связь", exact: true })
+    .click();
+  await expect(
+    picker.getByRole("button", { name: "Метод PARA", exact: true }),
+  ).toHaveAttribute("aria-pressed", "false");
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(
     await page.evaluate(
