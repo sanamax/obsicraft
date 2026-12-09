@@ -653,7 +653,7 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
                 wikiLinks(target.body).includes(source.title.toLowerCase()));
             return (
               <g
-                key={i}
+                key={[p.note, q.note].sort().join(":")}
                 className={"edge " + p.c + (connected ? " knowledge-link" : "")}
                 data-source={p.note}
                 data-target={q.note}
@@ -674,16 +674,19 @@ function Graph({ notes, onSelect, expanded = false, focusCategory }) {
                     strokeWidth: connected ? 1.25 : 0.8,
                   }}
                 />
-                {i % 4 === 0 && (
-                  <circle r="1.5" className="data-particle">
-                    <animateMotion
-                      dur={`${3 + (i % 5)}s`}
-                      repeatCount="indefinite"
-                      path={`M${p.x},${p.y} L${q.x},${q.y}`}
-                      begin={`${-i}s`}
-                    />
-                  </circle>
-                )}
+                <circle
+                  r="1.5"
+                  className="data-particle"
+                  pointerEvents="none"
+                  aria-hidden="true"
+                >
+                  <animateMotion
+                    dur={`${3 + (i % 5)}s`}
+                    repeatCount="indefinite"
+                    path={`M${p.x},${p.y} L${q.x},${q.y}`}
+                    begin={`${-i}s`}
+                  />
+                </circle>
               </g>
             );
           })}
