@@ -2,6 +2,10 @@
 
 Локальное веб-пространство второго мозга: заметки в Markdown, живая карта знаний, задачи, календарь и быстрый захват мыслей.
 
+![Интерфейс Obsicraft: интерактивный граф «Вселенная ваших знаний», цветные связи между заметками и карточки последних записей](docs/images/obsicraft-knowledge-graph.jpg)
+
+<p align="center"><em>Вселенная ваших знаний — заметки, идеи и связи в одном пространстве.</em></p>
+
 ## EXE-установщик Windows x64
 
 **[Скачать Obsicraft-Setup-1.0.4-windows-x64.exe](https://github.com/sanamax/obsicraft/releases/download/v1.0.4/Obsicraft-Setup-1.0.4-windows-x64.exe)** · [Релиз v1.0.4](https://github.com/sanamax/obsicraft/releases/tag/v1.0.4)
