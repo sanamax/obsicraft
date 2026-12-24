@@ -6,3 +6,4 @@ dist/
 *.log
 release/
 release-stage/
+release-tests/

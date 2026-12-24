@@ -1,5 +1,5 @@
 ﻿#ifndef AppVersion
-  #define AppVersion "1.0.1"
+  #define AppVersion "1.0.2"
 #endif
 [Setup]
 AppId={{29E8CDE0-1774-4EB4-A92D-A4F70C52C8B1}
@@ -60,7 +60,15 @@ russian.LegacyBackup=Предыдущая установка сохранена 
 english.LegacyKeepBackup=Keep this backup until you have checked your data. Open the SAME browser profile and http://localhost:4173. If installation failed, the backup is still available; do not delete it.
 russian.LegacyKeepBackup=Не удаляйте копию до проверки данных. Откройте ПРЕЖНИЙ профиль браузера и http://localhost:4173. Если установка не завершилась, копия остаётся доступной.
 
+english.BrowserAddress=Browser address (select and press Ctrl+C, or use the button):
+russian.BrowserAddress=Адрес для браузера (выделите и нажмите Ctrl+C или кнопку):
+english.CopyAddress=Copy address
+russian.CopyAddress=Скопировать адрес
+english.AddressCopied=Address copied
+russian.AddressCopied=Адрес скопирован
+
 [Code]
+#include "address-dialog.iss"
 var
   LegacyBackup: String;
 
@@ -108,7 +116,6 @@ begin
   begin
     Log('Retain legacy backup: ' + LegacyBackup);
     if not WizardSilent then
-      MsgBox(CustomMessage('LegacyBackup') + #13#10 + LegacyBackup + #13#10#13#10 +
-        CustomMessage('LegacyKeepBackup'), mbInformation, MB_OK);
+      ShowBackupAddressDialog(LegacyBackup);
   end;
 end;

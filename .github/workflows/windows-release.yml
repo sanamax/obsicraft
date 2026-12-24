@@ -5,7 +5,7 @@ on:
       version:
         description: Release version (must match package.json)
         required: true
-        default: '1.0.1'
+        default: '1.0.2'
 permissions:
   contents: write
 concurrency:
@@ -25,7 +25,7 @@ jobs:
       - name: Validate version and release tag
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.2' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:RELEASE_VERSION
@@ -48,12 +48,19 @@ jobs:
       - name: Compile EXE installer
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.2' }}
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is missing on the Windows runner' }
           & $compiler "/DAppVersion=$env:RELEASE_VERSION" packaging/windows/obsicraft.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
+      - name: Compile and test copyable address dialog
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/address-dialog-test.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Dialog test compilation failed' }
+          powershell.exe -NoProfile -STA -File tests/windows-address-dialog.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Clipboard UI test failed' }
       - name: Test silent installation, bundled runtime, HTTP server and uninstall
         shell: pwsh
         run: ./tests/windows-exe.ps1
@@ -71,7 +78,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.2' }}
         run: |
           $version = $env:RELEASE_VERSION
           $exe = Get-Item release/*.exe
