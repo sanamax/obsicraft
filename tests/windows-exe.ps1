@@ -37,6 +37,10 @@ try {
     for ($i = 0; $i -lt 50 -and (Test-Path $root); $i++) { Start-Sleep -Milliseconds 200 }
     if (Test-Path $root) { throw 'Uninstall left application files' }
     Write-Host 'PASS: EXE install, bundled Node.js, shortcuts, HTTP, reinstall and removal'
+} catch {
+    $detail = ($_.Exception.Message + ' | ' + $_.ScriptStackTrace) -replace '[\r\n]+', ' '
+    Write-Output "::error title=EXE installer test::$detail"
+    throw
 } finally {
     if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -ErrorAction SilentlyContinue }
     if (Test-Path $root) { Remove-Item $root -Force -Recurse -ErrorAction SilentlyContinue }
