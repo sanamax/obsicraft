@@ -1,0 +1,65 @@
+name: Build and publish macOS Apple Silicon
+on:
+  push:
+    branches: [arena/d5fc04a8-obsicraft]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: macos-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify native Apple Silicon runner
+        run: test "$(uname -m)" = arm64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: arm64
+          cache: npm
+      - name: Validate platform release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v$version-macos-arm64" >> "$GITHUB_ENV"
+          if gh release view "v$version-macos-arm64" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Release already exists. Do not replace published binaries.' >&2
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm run test:graph-model
+      - run: npm run build
+      - name: Build native app, ZIP and DMG
+        run: bash packaging/macos/build.sh
+      - name: Test native app on Apple Silicon
+        run: python3 tests/macos-release.py
+      - name: Checksums
+        run: |
+          cd release
+          shasum -a 256 *.dmg *.zip > SHA256SUMS-macos-arm64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Obsicraft-macOS-Apple-Silicon
+          path: release/*
+      - name: Publish tested macOS release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes.md <<'NOTES'
+          Native Apple Silicon (arm64) app for M1 and newer. Requires macOS 13.5 or later. Node.js is bundled; no Git, npm, Rosetta or separate Node.js installation is required.
+
+          Download the DMG, open it and drag Obsicraft.app to Applications. Launch Obsicraft; it starts its local server and opens http://localhost:4173. Keep the app running; Quit (Cmd+Q) stops the server. Only run one copy at a time. A ZIP alternative is also included.
+
+          IMPORTANT: this build is ad-hoc signed, not Apple Developer ID signed and not notarized. Gatekeeper may block first launch. Only if you trust this download, use System Settings → Privacy & Security → Open Anyway. Do not globally disable Gatekeeper. An Apple Developer ID/notarized distribution is not available yet.
+
+          Data remains in your browser profile; use the same browser/profile and localhost port. Back up notes before upgrading. Logs: ~/Library/Logs/Obsicraft/server.log. Drag the closed app to Trash to uninstall; browser data and external vault are not deleted.
+          NOTES
+          echo "" >> /tmp/release-notes.md
+          echo "Source commit: $GITHUB_SHA. Checksums verify download integrity, not publisher identity." >> /tmp/release-notes.md
+          gh release create "$RELEASE_TAG" release/*.dmg release/*.zip release/SHA256SUMS-macos-arm64.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Obsicraft $APP_VERSION - macOS Apple Silicon" --notes-file /tmp/release-notes.md
