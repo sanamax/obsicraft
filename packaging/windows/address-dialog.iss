@@ -24,7 +24,7 @@ var
   BackupEdit: TNewEdit;
   CloseButton: TNewButton;
 begin
-  Dialog := CreateCustomForm;
+  Dialog := CreateCustomForm(ScaleX(600), ScaleY(318), False, False);
   try
     Dialog.Caption := 'Obsicraft';
     Dialog.ClientWidth := ScaleX(600);
