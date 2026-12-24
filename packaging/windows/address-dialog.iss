@@ -5,7 +5,6 @@ var
 
 procedure CopyBrowserAddress(Sender: TObject);
 begin
-  BrowserAddressEdit.SetFocus;
   BrowserAddressEdit.SelectAll;
   { WM_COPY copies only the selected URL, not the surrounding message. }
   SendMessage(BrowserAddressEdit.Handle, $0301, 0, 0);
@@ -14,7 +13,7 @@ end;
 
 procedure AddressDialogShown(Sender: TObject);
 begin
-  BrowserAddressEdit.SetFocus;
+  TSetupForm(Sender).ActiveControl := BrowserAddressEdit;
   BrowserAddressEdit.SelectAll;
 end;
 
