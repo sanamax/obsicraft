@@ -52,8 +52,14 @@ jobs:
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is missing on the Windows runner' }
-          & $compiler "/DAppVersion=$env:RELEASE_VERSION" packaging/windows/obsicraft.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
+          $output = & $compiler "/DAppVersion=$env:RELEASE_VERSION" packaging/windows/obsicraft.iss 2>&1
+          $code = $LASTEXITCODE
+          $output | Write-Output
+          if ($code -ne 0) {
+            $detail = ($output | Select-Object -Last 12) -join ' | '
+            Write-Output "::error title=Inno compiler::$detail"
+            throw 'Inno Setup compilation failed'
+          }
       - name: Compile and test copyable address dialog
         shell: pwsh
         run: |
