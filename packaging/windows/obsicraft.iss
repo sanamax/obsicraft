@@ -1,5 +1,5 @@
 ﻿#ifndef AppVersion
-  #define AppVersion "1.0.2"
+  #define AppVersion "1.0.3"
 #endif
 [Setup]
 AppId={{29E8CDE0-1774-4EB4-A92D-A4F70C52C8B1}
@@ -41,12 +41,27 @@ Source: "..\..\release-stage\NODE-LICENSE.txt"; DestDir: "{app}\runtime"; Flags:
 Source: "..\..\release-stage\REVISION"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
+[INI]
+Filename: "{app}\Obsicraft.url"; Section: "InternetShortcut"; Key: "URL"; String: "http://localhost:4173"
+
+[UninstallDelete]
+Type: files; Name: "{app}\Obsicraft.url"
+
+[Run]
+Filename: "{cmd}"; Parameters: "/D /C """"{app}\Obsicraft.cmd"""""; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: ShouldStartServer
+
 [Icons]
 Name: "{userprograms}\Obsicraft"; Filename: "{app}\Obsicraft.cmd"; WorkingDir: "{app}"
 Name: "{userprograms}\Uninstall Obsicraft"; Filename: "{uninstallexe}"; WorkingDir: "{tmp}"
-Name: "{userdesktop}\Obsicraft"; Filename: "{app}\Obsicraft.cmd"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userdesktop}\Obsicraft"; Filename: "{app}\Obsicraft.cmd"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "{cm:ServerShortcut}"
+Name: "{userdesktop}\{cm:BrowserShortcut}"; Filename: "{app}\Obsicraft.url"; WorkingDir: "{app}"; Tasks: desktopicon; Comment: "http://localhost:4173"
+Name: "{userprograms}\{cm:BrowserShortcut}"; Filename: "{app}\Obsicraft.url"; WorkingDir: "{app}"
 
 [CustomMessages]
+english.ServerShortcut=Start the Obsicraft server. Keep its window open.
+russian.ServerShortcut=Запустить сервер Obsicraft. Оставьте его окно открытым.
+english.BrowserShortcut=Obsicraft - Browser
+russian.BrowserShortcut=Obsicraft - Браузер
 english.LegacyPrompt=A previous PowerShell installation was found. Close Obsicraft before continuing.%n%nSetup will MOVE the ENTIRE old application folder to a backup folder next to it and install the EXE version in its place. Browser data and external Obsidian vault are not changed. Keep the backup until you have checked your notes.%n%nContinue?
 russian.LegacyPrompt=Найдена предыдущая PowerShell-версия. Закройте сервер Obsicraft перед продолжением.%n%nУстановщик ПЕРЕМЕСТИТ ВСЮ старую папку в резервную копию рядом с ней, затем установит EXE-версию на прежнее место. Данные браузера и внешняя папка Obsidian не изменяются. Сохраните копию до проверки заметок.%n%nПродолжить?
 english.LegacyCancelled=Migration cancelled. The previous installation has not been changed.
@@ -71,6 +86,13 @@ russian.AddressCopied=Адрес скопирован
 #include "address-dialog.iss"
 var
   LegacyBackup: String;
+
+function ShouldStartServer(): Boolean;
+begin
+  { Interactive installs start the server automatically. Unattended installs
+    can opt in explicitly without forcing background processes on CI/users. }
+  Result := (not WizardSilent) or (ExpandConstant('{param:STARTSERVER|0}') = '1');
+end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var

@@ -5,7 +5,7 @@ on:
       version:
         description: Release version (must match package.json)
         required: true
-        default: '1.0.2'
+        default: '1.0.3'
 permissions:
   contents: write
 concurrency:
@@ -25,7 +25,7 @@ jobs:
       - name: Validate version and release tag
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version || '1.0.2' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.3' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:RELEASE_VERSION
@@ -48,7 +48,7 @@ jobs:
       - name: Compile EXE installer
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version || '1.0.2' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.3' }}
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is missing on the Windows runner' }
@@ -84,14 +84,14 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version || '1.0.2' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.3' }}
         run: |
           $version = $env:RELEASE_VERSION
           $exe = Get-Item release/*.exe
           $notes = @"
           Windows 10/11 x64 installer with bundled Node.js. Git, npm and a separate Node.js installation are not required.
 
-          Install for the current user without elevation. Includes Desktop and Start Menu shortcuts and an uninstaller in Windows Installed apps. Open http://localhost:4173 after launching Obsicraft; keep the server window open.
+          Install for the current user without elevation. Includes Desktop and Start Menu shortcuts and an uninstaller in Windows Installed apps. Interactive setup starts the server automatically. Desktop shortcut Obsicraft starts the server; Obsicraft - Browser opens http://localhost:4173. Keep the server window open. After a reboot launch the server shortcut first. Silent installations only start the server with /STARTSERVER=1.
 
           Close Obsicraft before installation, upgrade or removal. Back up notes first. A previous PowerShell installation is migrated automatically: its entire folder is moved to a timestamped .backup folder next to it before installing. Keep that backup until you have verified your data. Browser data and external Obsidian vault are not removed. Keep the same browser profile and localhost port.
 
