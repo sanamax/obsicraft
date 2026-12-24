@@ -1,5 +1,7 @@
 name: Build and publish Windows EXE
 on:
+  push:
+    branches: [arena/d5fc04a8-obsicraft]
   workflow_dispatch:
     inputs:
       version:
@@ -25,7 +27,7 @@ jobs:
       - name: Validate version and release tag
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.0' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:RELEASE_VERSION
@@ -48,7 +50,7 @@ jobs:
       - name: Compile EXE installer
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is missing on the Windows runner' }
@@ -71,7 +73,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.0' }}
         run: |
           $version = $env:RELEASE_VERSION
           $exe = Get-Item release/*.exe
