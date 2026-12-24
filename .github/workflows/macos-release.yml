@@ -36,7 +36,18 @@ jobs:
       - run: npm run test:graph-model
       - run: npm run build
       - name: Build native app, ZIP and DMG
-        run: bash packaging/macos/build.sh
+        run: |
+          set -o pipefail
+          if ! bash -x packaging/macos/build.sh > /tmp/macos-build.log 2>&1; then
+            cat /tmp/macos-build.log
+            python3 - <<'PYERR'
+          import pathlib
+          for line in pathlib.Path('/tmp/macos-build.log').read_text().splitlines()[-35:]:
+              print('::error::' + line.replace('%', '%25').replace('\r', '%0D'))
+          PYERR
+            exit 1
+          fi
+          cat /tmp/macos-build.log
       - name: Test native app on Apple Silicon
         run: python3 tests/macos-release.py
       - name: Checksums
