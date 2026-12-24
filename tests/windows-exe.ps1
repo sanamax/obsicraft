@@ -14,7 +14,13 @@ try {
     $shell = New-Object -ComObject WScript.Shell
     foreach ($path in @((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Obsicraft.lnk'), (Join-Path ([Environment]::GetFolderPath('Programs')) 'Obsicraft.lnk'))) {
         if (-not (Test-Path $path)) { throw 'Shortcut missing' }
-        if ($shell.CreateShortcut($path).TargetPath -ne (Join-Path $root 'Obsicraft.cmd')) { throw 'Wrong shortcut target' }
+        $shortcut = $shell.CreateShortcut($path)
+        $launcher = Join-Path $root 'Obsicraft.cmd'
+        # Inno wraps batch files in cmd.exe /C; both direct and wrapped links
+        # must resolve to this installation's launcher.
+        $direct = $shortcut.TargetPath -eq $launcher
+        $wrapped = ([System.IO.Path]::GetFileName($shortcut.TargetPath) -eq 'cmd.exe') -and $shortcut.Arguments.Contains($launcher)
+        if (-not ($direct -or $wrapped)) { throw "Wrong shortcut target: $($shortcut.TargetPath) args: $($shortcut.Arguments), expected: $launcher" }
     }
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
