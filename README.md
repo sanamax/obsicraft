@@ -4,6 +4,8 @@
 
 ## EXE-установщик Windows x64
 
+**[Скачать Obsicraft-Setup-1.0.0-windows-x64.exe](https://github.com/sanamax/obsicraft/releases/download/v1.0.0/Obsicraft-Setup-1.0.0-windows-x64.exe)** · [Релиз v1.0.0](https://github.com/sanamax/obsicraft/releases/tag/v1.0.0)
+
 Готовые установщики публикуются в **[GitHub Releases](https://github.com/sanamax/obsicraft/releases)** как `Obsicraft-Setup-ВЕРСИЯ-windows-x64.exe`.
 
 - Windows 10/11 x64; Node.js включён в комплект. Git, npm и отдельная установка Node.js не нужны.

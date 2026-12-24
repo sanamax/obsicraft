@@ -1,7 +1,5 @@
 name: Build and publish Windows EXE
 on:
-  push:
-    branches: [arena/d5fc04a8-obsicraft]
   workflow_dispatch:
     inputs:
       version:
