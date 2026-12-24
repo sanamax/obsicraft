@@ -1,8 +1,6 @@
 name: Remove failed Pages deployments
 on:
   workflow_dispatch:
-  push:
-    branches: [arena/d5fc04a8-obsicraft]
 permissions:
   contents: read
   deployments: write
