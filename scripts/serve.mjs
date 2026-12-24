@@ -150,6 +150,6 @@ server.on("error", (error) => {
 });
 server.listen(port, host, () => {
   console.log(
-    `\n✧ Obsicraft готов: http://${host === "127.0.0.1" ? "localhost" : host.includes(":") ? `[${host}]` : host}:${port}\nОстановка: Ctrl+C\n`,
+    `\n✧ Obsicraft готов: http://${host === "127.0.0.1" ? "localhost" : host.includes(":") ? `[${host}]` : host}:${port}\nОстановка: Ctrl+C\n\nВАЖНО: Не закрывайте это окно!\nПри закрытии окна сервер Obsicraft остановится, и приложение станет недоступно.\nЧтобы убрать окно с экрана, просто сверните его.\n`,
   );
 });

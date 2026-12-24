@@ -5,7 +5,7 @@ on:
       version:
         description: Release version (must match package.json)
         required: true
-        default: '1.0.3'
+        default: '1.0.4'
 permissions:
   contents: write
 concurrency:
@@ -25,7 +25,7 @@ jobs:
       - name: Validate version and release tag
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version || '1.0.3' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.4' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:RELEASE_VERSION
@@ -48,7 +48,7 @@ jobs:
       - name: Compile EXE installer
         shell: pwsh
         env:
-          RELEASE_VERSION: ${{ inputs.version || '1.0.3' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.4' }}
         run: |
           $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is missing on the Windows runner' }
@@ -84,7 +84,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version || '1.0.3' }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.4' }}
         run: |
           $version = $env:RELEASE_VERSION
           $exe = Get-Item release/*.exe

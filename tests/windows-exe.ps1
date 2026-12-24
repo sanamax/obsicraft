@@ -66,7 +66,8 @@ try {
     }
     $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
     $listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
-    $server = Start-Process -FilePath (Join-Path $root 'runtime\node.exe') -ArgumentList @(('"' + (Join-Path $root 'server.mjs') + '"'), '--port', "$port") -PassThru
+    $serverLog = Join-Path $env:TEMP ('obsicraft-startup-' + [guid]::NewGuid().ToString('N') + '.log')
+    $server = Start-Process -RedirectStandardOutput $serverLog -FilePath (Join-Path $root 'runtime\node.exe') -ArgumentList @(('"' + (Join-Path $root 'server.mjs') + '"'), '--port', "$port") -PassThru
     $ready = $false
     for ($i = 0; $i -lt 40; $i++) {
         try {
@@ -75,6 +76,8 @@ try {
         } catch { Start-Sleep -Milliseconds 150 }
     }
     if (-not $ready) { throw 'Installed server did not respond' }
+    $startup = Get-Content -LiteralPath $serverLog -Raw -Encoding UTF8
+    if ($startup -notmatch 'Ctrl\+C' -or $startup -notmatch 'Не закрывайте это окно' -or $startup -notmatch 'просто сверните') { throw 'Startup must show both Ctrl+C and the keep-window-open warning' }
     Stop-Process -Id $server.Id; $server.WaitForExit(); $server = $null
     # Reinstall in place exercises the upgrade path.
     $process = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $root + '"')) -Wait -PassThru
