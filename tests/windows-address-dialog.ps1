@@ -20,7 +20,11 @@ try {
         $pattern = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
         if ($pattern.Current.Value -eq 'http://localhost:4173') { $address = $edit }
     }
-    if (-not $address) { throw 'Selectable address field missing' }
+    if (-not $address) {
+        $children = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        $details = @($children | ForEach-Object { $_.Current.ControlType.ProgrammaticName + ': ' + $_.Current.Name }) -join ' | '
+        throw "Selectable address field missing. Controls: $details"
+    }
     $copy = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, 'Copy address')))
     if (-not $copy) { throw 'Copy address button missing' }
     [System.Windows.Forms.Clipboard]::SetText('old clipboard text')
