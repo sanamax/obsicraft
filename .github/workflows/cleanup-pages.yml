@@ -1,0 +1,29 @@
+name: Remove failed Pages deployments
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  deployments: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete failed github-pages deployment records
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=100" --jq '.[].id' > /tmp/pages-deployment-ids
+          while IFS= read -r id; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state // "unknown"')
+            case "$state" in
+              failure|error|inactive)
+                gh api --method POST "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=inactive -f description='Failed Pages deployment removed at repository owner request'
+                gh api --method DELETE "repos/$GITHUB_REPOSITORY/deployments/$id"
+                echo "Removed failed deployment $id"
+                ;;
+              *) echo "Preserved deployment $id (state=$state)" ;;
+            esac
+          done < /tmp/pages-deployment-ids
+          gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=100" --jq 'length'
