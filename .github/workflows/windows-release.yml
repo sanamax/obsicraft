@@ -1,0 +1,88 @@
+name: Build and publish Windows EXE
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version (must match package.json)
+        required: true
+        default: '1.0.1'
+permissions:
+  contents: write
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: x64
+          cache: npm
+      - name: Validate version and release tag
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric semantic version' }
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $version) { throw 'Version must match package.json' }
+          gh release view "v$version" --repo $env:GITHUB_REPOSITORY 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; bump package.json instead of replacing published binaries' }
+          $global:LASTEXITCODE = 0
+      - run: npm ci
+      - run: npm run test:graph-model
+      - run: npm run build
+      - name: Stage bundled runtime and provenance
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory release-stage -Force | Out-Null
+          Copy-Item (Get-Command node.exe).Source release-stage/node.exe
+          $nodeVersion = node --version
+          Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$nodeVersion/LICENSE" -OutFile release-stage/NODE-LICENSE.txt
+          git rev-parse HEAD | Set-Content release-stage/REVISION -Encoding ascii
+      - name: Compile EXE installer
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) { throw 'Inno Setup 6 is missing on the Windows runner' }
+          & $compiler "/DAppVersion=$env:RELEASE_VERSION" packaging/windows/obsicraft.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed' }
+      - name: Test silent installation, bundled runtime, HTTP server and uninstall
+        shell: pwsh
+        run: ./tests/windows-exe.ps1
+      - name: Create checksum
+        shell: pwsh
+        run: |
+          $exe = Get-Item release/*.exe
+          $hash = (Get-FileHash $exe.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content release/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Obsicraft-Windows-installer
+          path: release/*
+      - name: Publish GitHub Release only after tests
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version || '1.0.1' }}
+        run: |
+          $version = $env:RELEASE_VERSION
+          $exe = Get-Item release/*.exe
+          $notes = @"
+          Windows 10/11 x64 installer with bundled Node.js. Git, npm and a separate Node.js installation are not required.
+
+          Install for the current user without elevation. Includes Desktop and Start Menu shortcuts and an uninstaller in Windows Installed apps. Open http://localhost:4173 after launching Obsicraft; keep the server window open.
+
+          Close Obsicraft before installation, upgrade or removal. Back up notes first. A previous PowerShell installation is migrated automatically: its entire folder is moved to a timestamped .backup folder next to it before installing. Keep that backup until you have verified your data. Browser data and external Obsidian vault are not removed. Keep the same browser profile and localhost port.
+
+          This installer is not code-signed; Windows SmartScreen may show a warning. Source commit: $env:GITHUB_SHA. SHA256SUMS.txt is provided for download-integrity checks, not publisher authentication.
+          "@
+          gh release create "v$version" $exe.FullName release/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Obsicraft $version - Windows x64" --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
