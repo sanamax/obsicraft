@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $exe = (Get-Item release/*.exe).FullName
-$root = Join-Path $env:TEMP ('Obsicraft EXE test ' + [guid]::NewGuid().ToString('N'))
+$root = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('Temp\Obsicraft EXE test ' + [guid]::NewGuid().ToString('N'))
 $server = $null
 try {
     $process = Start-Process -FilePath $exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', ('/DIR="' + $root + '"')) -Wait -PassThru
